@@ -22,7 +22,7 @@ export function colorDistance(c1: Color, c2: Color): number {
   return Math.sqrt(
     Math.pow(c1.r - c2.r, 2) +
       Math.pow(c1.g - c2.g, 2) +
-      Math.pow(c1.b - c2.b, 2)
+      Math.pow(c1.b - c2.b, 2),
   );
 }
 
@@ -49,50 +49,23 @@ export function getSaturation(color: Color): number {
   return max === 0 ? 0 : (max - min) / max;
 }
 
-/**
- * Check if a color is neutral (white, black, or gray)
- * A color is considered neutral if:
- * - It has very low saturation (grayscale)
- * - It's very light (close to white) or very dark (close to black)
- */
-export function isNeutralColor(color: Color): boolean {
-  const saturation = getSaturation(color);
-  const luminance = getLuminance(color);
-
-  // Check if it's grayscale (low saturation)
-  const isGray = saturation < 0.15;
-
-  // Check if it's too light (close to white)
-  const isTooLight = luminance > 0.9;
-
-  // Check if it's too dark (close to black)
-  const isTooDark = luminance < 0.1;
-
-  return isGray || isTooLight || isTooDark;
-}
-
-/**
- * Extract pixel data from an image file
- */
-export async function getImageData(file: File): Promise<ImageData> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("Could not get canvas context"));
-        return;
-      }
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      resolve(imageData);
-    };
-    img.onerror = () => reject(new Error("Failed to load image"));
-    img.src = URL.createObjectURL(file);
-  });
+export async function readPixels(url: string) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 512 / Math.max(img.width, img.height));
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser cannot read the image.");
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const pixels = samplePixels(
+    ctx.getImageData(0, 0, canvas.width, canvas.height),
+  );
+  if (!pixels.length)
+    throw new Error("No visible pixels. Choose another icon.");
+  return pixels;
 }
 
 /**
@@ -100,7 +73,7 @@ export async function getImageData(file: File): Promise<ImageData> {
  */
 export function samplePixels(
   imageData: ImageData,
-  sampleSize: number = 10000
+  sampleSize: number = 10000,
 ): Color[] {
   const pixels: Color[] = [];
   const data = imageData.data;
@@ -263,70 +236,6 @@ export function oklchToRgb(oklch: OklchColor): Color {
     b: bVal,
     hex: rgbToHex(rVal, gVal, bVal),
   };
-}
-
-/**
- * Calculate the average color from an image URL
- * This is useful for determining the predominant color of an icon
- */
-export async function getAverageColorFromUrl(imageUrl: string): Promise<Color> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-
-      if (!ctx) {
-        reject(new Error("Could not get canvas context"));
-        return;
-      }
-
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
-
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-
-      let r = 0,
-        g = 0,
-        b = 0,
-        count = 0;
-
-      // Calculate average, excluding transparent pixels
-      for (let i = 0; i < data.length; i += 4) {
-        const alpha = data[i + 3];
-        if (alpha > 128) {
-          // Only count non-transparent pixels
-          r += data[i];
-          g += data[i + 1];
-          b += data[i + 2];
-          count++;
-        }
-      }
-
-      if (count === 0) {
-        reject(new Error("No opaque pixels found in image"));
-        return;
-      }
-
-      r = Math.round(r / count);
-      g = Math.round(g / count);
-      b = Math.round(b / count);
-
-      resolve({
-        r,
-        g,
-        b,
-        hex: rgbToHex(r, g, b),
-      });
-    };
-
-    img.onerror = () => reject(new Error("Failed to load image"));
-    img.src = imageUrl;
-  });
 }
 
 /**

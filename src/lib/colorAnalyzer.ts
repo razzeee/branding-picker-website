@@ -1,10 +1,11 @@
-import { Color, Algorithm, AlgorithmInfo } from "./types";
+import { Algorithm, AlgorithmInfo, Color } from "./types";
 import {
-  getImageData,
-  samplePixels,
-  isNeutralColor,
+  colorDistance,
   getContrastRatio,
+  getLuminance,
   getContrastColor,
+  oklchToRgb,
+  rgbToOklch,
 } from "./colorUtils";
 import { kmeansColors } from "./algorithms/kmeans";
 import { medianCutColors } from "./algorithms/mediancut";
@@ -15,90 +16,99 @@ import { paletteColors } from "./algorithms/palette";
 
 export const ALGORITHMS: AlgorithmInfo[] = [
   {
-    id: "vibrant",
-    name: "Vibrant Colors",
-    description: "Extracts highly saturated, vibrant colors",
+    id: "palette",
+    name: "Balanced palette",
+    description: "Mix common colors with light and dark accents.",
   },
   {
-    id: "palette",
-    name: "Balanced Palette",
-    description: "Diverse palette with light, dark, and vibrant colors",
+    id: "vibrant",
+    name: "Saturated colors",
+    description: "Favor strong colors over muted tones.",
   },
   {
     id: "dominant",
-    name: "Dominant Colors",
-    description: "Most frequently occurring colors",
+    name: "Dominant colors",
+    description: "Find the most common exact colors.",
   },
   {
     id: "mediancut",
-    name: "Median Cut",
-    description: "Color quantization by recursive subdivision",
+    name: "Median cut",
+    description: "Split the image into groups of similar size.",
   },
   {
     id: "kmeans",
-    name: "K-Means Clustering",
-    description: "Groups similar colors using k-means algorithm",
+    name: "K-means",
+    description: "Group pixels around their nearest color.",
   },
   {
     id: "histogram",
-    name: "Histogram Analysis",
-    description: "Color distribution analysis with binning",
+    name: "Histogram",
+    description: "Count nearby shades together.",
   },
 ];
 
-/**
- * Analyze an image file and extract colors using the specified algorithm
- */
-export async function analyzeImage(
-  file: File,
-  algorithm: Algorithm
-): Promise<Color[]> {
-  // Extract image data
-  const imageData = await getImageData(file);
-
-  // Sample pixels for performance
-  const pixels = samplePixels(imageData, 10000);
-
-  // Run selected algorithm
-  // Generate more colors initially since we'll filter for contrast
-  let colors: Color[];
-  switch (algorithm) {
-    case "kmeans":
-      colors = kmeansColors(pixels, 12);
-      break;
-    case "mediancut":
-      colors = medianCutColors(pixels, 4); // 2^4 = 16 colors
-      break;
-    case "vibrant":
-      colors = vibrantColors(pixels, 12);
-      break;
-    case "dominant":
-      colors = dominantColors(pixels, 12);
-      break;
-    case "histogram":
-      colors = histogramColors(pixels, 12);
-      break;
-    case "palette":
-      colors = paletteColors(pixels, 12);
-      break;
-    default:
-      throw new Error(`Unknown algorithm: ${algorithm}`);
+export function extractColors(pixels: Color[], algorithm: Algorithm) {
+  const extractors = {
+    kmeans: kmeansColors,
+    mediancut: medianCutColors,
+    vibrant: vibrantColors,
+    dominant: dominantColors,
+    histogram: histogramColors,
+    palette: paletteColors,
+  };
+  const candidates = extractors[algorithm](
+    pixels,
+    algorithm === "mediancut" ? 4 : 32,
+  );
+  const colors: Color[] = [];
+  for (const candidate of candidates.length
+    ? candidates
+    : dominantColors(pixels, 6)) {
+    if (colors.every((c) => colorDistance(c, candidate) > 36))
+      colors.push(candidate);
+    if (colors.length === 6) break;
   }
+  return colors;
+}
 
-  // Filter out neutral colors (white, black, grays)
-  const nonNeutralColors = colors.filter((color) => !isNeutralColor(color));
+export type Scheme = "light" | "dark";
 
-  // A good branding color should have at least 4.5:1 contrast with our chosen text color
-  const brandColors = nonNeutralColors
-    .map((color) => {
-      const contrastColor = getContrastColor(color.hex);
-      const contrastRatio = getContrastRatio(color, contrastColor);
-      return { color, contrastRatio };
-    })
-    .filter((item) => item.contrastRatio >= 4.5) // Require at least 4.5:1 contrast ratio (WCAG AA standard)
-    .sort((a, b) => b.contrastRatio - a.contrastRatio) // Sort by best contrast first
-    .slice(0, 6) // Return up to 6 best colors
-    .map((item) => item.color);
+export function iconContrast(color: Color, luminances: number[]) {
+  const background = getLuminance(color) + 0.05;
+  let total = 0;
+  for (const luminance of luminances) {
+    const value = luminance + 0.05;
+    total += Math.max(value, background) / Math.min(value, background);
+  }
+  return total / luminances.length;
+}
 
-  return brandColors;
+export function recommend(
+  colors: Color[],
+  luminances: number[],
+  scheme: Scheme,
+) {
+  const light = scheme === "light";
+  const levels = light ? [0.88, 0.96, 0.72, 0.64] : [0.33, 0.22, 0.43, 0.49];
+  const ranked = colors.flatMap((color, index) => {
+    const tone = rgbToOklch(color);
+    const shades = levels.map((l) =>
+      oklchToRgb({ ...tone, l, c: Math.min(tone.c, 0.095) }),
+    );
+    return [color, ...shades].flatMap((background, variant) => {
+      const text = getContrastColor(background.hex);
+      if (text.hex !== (light ? "#000000" : "#ffffff")) return [];
+      const contrast = getContrastRatio(background, text);
+      const visibility = iconContrast(background, luminances);
+      const meetsTargets = contrast >= 7 && visibility >= 3;
+      const score =
+        (meetsTargets ? 1 : 0) +
+        Math.min(3, visibility) / 3 +
+        Math.min(rgbToOklch(background).c, 0.12) * 2 -
+        index * 0.045 -
+        variant * 0.04;
+      return [{ background, score }];
+    });
+  });
+  return ranked.sort((a, b) => b.score - a.score)[0].background;
 }

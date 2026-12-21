@@ -1,146 +1,67 @@
-# 🎨 Appstream Branding Color Picker
+# AppStream branding picker
 
-A Next.js web application that analyzes images to extract brand colors using multiple algorithms. Supports loading app icons directly from Flathub!
+Choose a background color for each theme, preview your app icon on both, and
+copy the `<branding>` element into your AppStream metainfo file.
 
-## Features
+## Pick colors for an app
 
-- **Flathub Integration:**
+1. Enter a Flathub URL or app ID such as `org.gnome.Loupe` and select **Load**.
+   To use a local icon, click **Upload or drop an image** or drop a file on
+   the button. Choose an image your browser can display, such as a PNG or
+   SVG, up to 10 MB. Local images stay in your browser.
+2. Compare the light and dark previews. Select a swatch under either preview
+   to try a different background. Select the pencil beside the hex value to
+   enter a color or adjust lightness, chroma and hue.
+3. If the app already publishes colors, select **Use Flathub colors** to
+   compare them with the suggestions. **Use recommended** restores both
+   suggestions. Both actions replace manual theme selections and keep
+   your edits to the icon palette.
+4. Select **Copy XML**. In your `.metainfo.xml` file, paste the result inside
+   `<component>`. If you already have a `<branding>` element, update its
+   colors instead of adding a second one.
 
-  - Load app icons directly from Flathub URLs or app IDs
-  - Display app metadata (name, summary, links)
-  - Automatic icon fetching from Flathub API
-  - Support for homepage, bug tracker, donation, and other links
+```xml
+<branding>
+  <color type="primary" scheme_preference="light">#ced1ff</color>
+  <color type="primary" scheme_preference="dark">#262354</color>
+</branding>
+```
 
-- **6 Color Extraction Algorithms:**
+Each combination of color type and scheme can appear only once. See the
+[AppStream branding specification](https://www.freedesktop.org/software/appstream/docs/chap-Metadata.html#tag-branding).
 
-  - K-Means Clustering: Groups similar colors using k-means algorithm
-  - Median Cut: Color quantization by recursive subdivision
-  - Vibrant Colors: Extracts highly saturated, vibrant colors
-  - Dominant Colors: Most frequently occurring colors
-  - Histogram Analysis: Color distribution analysis with binning
-  - Balanced Palette: Diverse palette with light, dark, and vibrant colors
+## How the picker recommends colors
 
-- **Modern UI:**
+The default **Balanced palette** combines common colors with light and dark
+accents. Try **Histogram** if the icon has many similar shades or **Saturated
+colors** if a small accent gets lost. Changing the extraction method resets
+both selections and any palette edits.
 
-  - Drag-and-drop image upload
-  - Flathub app loader with URL/ID input
-  - Real-time color extraction
-  - Copy hex codes to clipboard
-  - Responsive design with dark mode support
-  - Beautiful gradient backgrounds
+The picker compares the swatches and lighter and darker shades of each.
+That means a recommended hex value can differ from every pixel in the icon.
+It favors backgrounds with at least 7:1 contrast for the preview text and
+3:1 average contrast against the sampled icon pixels.
 
-- **Performance:**
-  - Client-side processing using Canvas API
-  - Efficient pixel sampling for fast analysis
-  - TypeScript for type safety
+The WCAG grade applies to the black or white text in the preview. Only the
+background colors go into the XML. Check the edges of the icon yourself:
+a high average can hide a detail that disappears into the background.
 
-## Tech Stack
+## Run locally
 
-- **Framework:** Next.js 16 with App Router
-- **Language:** TypeScript
-- **Styling:** TailwindCSS v4
-- **Image Processing:** Canvas API
-- **API Integration:** Flathub API v2
+Use Node.js 20.9 or later and npm.
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+ and npm
-
-### Installation
-
-```bash
-# Install dependencies
-npm install
-
-# Run development server
+```sh
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [localhost:3000](http://localhost:3000) to try the example icon, or
+[load Image Viewer from Flathub](http://localhost:3000/?app=org.gnome.Loupe).
+The `app` parameter shares the source app. It does not save edits.
 
-### Build for Production
-
-```bash
-npm run build
-npm start
-```
-
-## Usage
-
-### Loading from Flathub
-
-1. Enter a Flathub URL (e.g., `https://flathub.org/en/apps/tv.kodi.Kodi`)
-2. Or enter an app ID directly (e.g., `tv.kodi.Kodi`)
-3. Click "Load" to fetch the app icon and metadata
-4. View app details and useful links (homepage, bug tracker, etc.)
-
-### Manual Upload
-
-1. Select an algorithm from the available options
-2. Upload an image by clicking or dragging & dropping
-3. View the extracted colors with their hex codes
-4. Click "Copy" to copy any color to your clipboard
-
-## Project Structure
-
-```
-src/
-├── app/
-│   ├── layout.tsx          # Root layout
-│   ├── page.tsx            # Main page with Flathub integration
-│   └── globals.css         # Global styles
-├── components/
-│   ├── AlgorithmSelector.tsx  # Algorithm selection UI
-│   ├── ImageUploader.tsx      # Drag-drop upload
-│   ├── ColorResults.tsx       # Color display
-│   ├── FlathubLoader.tsx      # Flathub URL/ID input
-│   └── AppInfoDisplay.tsx     # App metadata display
-└── lib/
-    ├── types.ts               # TypeScript types
-    ├── colorUtils.ts          # Utility functions
-    ├── colorAnalyzer.ts       # Main analyzer
-    ├── flathubUtils.ts        # Flathub API integration
-    └── algorithms/
-        ├── kmeans.ts          # K-means clustering
-        ├── mediancut.ts       # Median cut algorithm
-        ├── vibrant.ts         # Vibrant colors
-        ├── dominant.ts        # Dominant colors
-        ├── histogram.ts       # Histogram analysis
-        └── palette.ts         # Balanced palette
-```
-
-## Algorithms Explained
-
-### K-Means Clustering
-
-Groups pixels into clusters based on color similarity, finding representative colors for each cluster.
-
-### Median Cut
-
-Recursively divides the color space into smaller boxes, creating a color palette through quantization.
-
-### Vibrant Colors
-
-Identifies highly saturated colors that stand out visually, perfect for accent colors.
-
-### Dominant Colors
-
-Finds the most frequently occurring colors in the image based on pixel count.
-
-### Histogram Analysis
-
-Analyzes color distribution by grouping similar colors into bins for a representative palette.
-
-### Balanced Palette
-
-Creates a diverse palette by selecting colors across different categories (vibrant, light, dark, dominant).
+Run `npm test` for the color tests and `npm run lint` for ESLint.
+For a production server, run `npm run build` followed by `npm start`.
 
 ## License
 
 MIT
-
-## Contributing
-
-Contributions are welcome! Feel free to open issues or submit pull requests.
