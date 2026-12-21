@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Appstream Branding Color Picker",
-  description: "Extract brand colors from images using algorithms",
+  title: "AppStream branding picker",
+  description: "Choose light and dark brand colors for your app and copy the AppStream XML.",
 };
 
 export default function RootLayout({

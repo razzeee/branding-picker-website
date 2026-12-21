@@ -43,7 +43,7 @@ export async function fetchFlathubApp(appId: string): Promise<FlathubApp> {
       .json()
       .catch(() => ({ error: "Unknown error" }));
     throw new Error(
-      errorData.error || `Failed to fetch app data: ${response.statusText}`
+      errorData.error || `Failed to fetch app data: ${response.statusText}`,
     );
   }
 
@@ -64,23 +64,4 @@ export async function fetchFlathubApp(appId: string): Promise<FlathubApp> {
   }
 
   return app;
-}
-
-/**
- * Load image from URL and convert to File object
- */
-export async function loadImageFromUrl(
-  url: string,
-  filename: string
-): Promise<File> {
-  const response = await fetch(url, {
-    cache: "force-cache", // Use cached version if available
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to load image: ${response.statusText}`);
-  }
-
-  const blob = await response.blob();
-  return new File([blob], filename, { type: blob.type || "image/png" });
 }

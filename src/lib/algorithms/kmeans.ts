@@ -7,26 +7,19 @@ import { rgbToHex, colorDistance } from "../colorUtils";
 export function kmeansColors(
   pixels: Color[],
   k: number = 6,
-  maxIterations: number = 10
+  maxIterations: number = 10,
 ): Color[] {
   if (pixels.length === 0) return [];
 
-  // Initialize centroids randomly from pixels
-  const centroids: Color[] = [];
-  const usedIndices = new Set<number>();
-
-  for (let i = 0; i < k; i++) {
-    let idx;
-    do {
-      idx = Math.floor(Math.random() * pixels.length);
-    } while (usedIndices.has(idx));
-    usedIndices.add(idx);
-    centroids.push({ ...pixels[idx] });
-  }
+  const distinct = [...new Map(pixels.map((p) => [p.hex, p])).values()];
+  k = Math.min(k, distinct.length);
+  const centroids = Array.from({ length: k }, (_, i) => ({
+    ...distinct[Math.floor((i * distinct.length) / k)],
+    count: 0,
+  }));
 
   // Iterate k-means
   for (let iter = 0; iter < maxIterations; iter++) {
-    // Assign pixels to nearest centroid
     const clusters: Color[][] = Array.from({ length: k }, () => []);
 
     for (const pixel of pixels) {
@@ -47,6 +40,7 @@ export function kmeansColors(
     // Update centroids
     let changed = false;
     for (let i = 0; i < k; i++) {
+      centroids[i].count = clusters[i].length;
       if (clusters[i].length === 0) continue;
 
       const sumR = clusters[i].reduce((sum, c) => sum + c.r, 0);
